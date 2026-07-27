@@ -8,6 +8,12 @@ import { logger } from './utils/logger.js';
 import { handleToolError } from './utils/error-handler.js';
 import { metricsCollector } from './utils/metrics.js';
 import { DEFAULT_TOOLSETS, findToolset } from './utils/toolset-filter.js';
+import {
+  PROJECTION_ARG_NAMES,
+  PROJECTION_SCHEMA_PROPERTIES,
+  hasProjection,
+  projectResult,
+} from './utils/projection.js';
 
 // Import all tool functions
 import { getDealTools } from './tools/deals/index.js';
@@ -194,6 +200,39 @@ const server = new Server(
   }
 );
 
+/**
+ * Advertise `select` / `compact` on read tools.
+ *
+ * Injected here rather than in each tool definition so all read tools gain the
+ * parameters from one place. Write tools are left alone: projecting the result
+ * of a create or update would hide the record the caller just wrote.
+ *
+ * A tool that already declares a property of the same name keeps its own, so a
+ * future upstream parameter cannot be silently shadowed.
+ */
+function inputSchemaWithProjection(name: string, tool: Tool): Tool['inputSchema'] {
+  if (isWriteOperation(name)) return tool.inputSchema;
+
+  const existing = tool.inputSchema.properties || {};
+  const additions: Record<string, unknown> = {};
+  for (const [prop, schema] of Object.entries(PROJECTION_SCHEMA_PROPERTIES)) {
+    if (prop in existing) {
+      logger.debug('Tool already declares projection property, leaving it untouched', {
+        tool: name,
+        property: prop,
+      });
+      continue;
+    }
+    additions[prop] = schema;
+  }
+  if (Object.keys(additions).length === 0) return tool.inputSchema;
+
+  return {
+    ...tool.inputSchema,
+    properties: { ...existing, ...additions },
+  };
+}
+
 // Register tool handlers
 server.setRequestHandler(ListToolsRequestSchema, async () => {
   logger.debug('Listing available tools', { count: Object.keys(tools).length });
@@ -202,7 +241,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
     tools: Object.entries(tools).map(([name, tool]) => ({
       name,
       description: tool.description,
-      inputSchema: tool.inputSchema,
+      inputSchema: inputSchemaWithProjection(name, tool),
     })),
   };
 });
@@ -221,16 +260,46 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       throw new Error(`Unknown tool: ${name}`);
     }
 
-    const result = await tool.handler(args || {});
+    // Split projection arguments off before the handler sees them. They are
+    // server-side response shaping, not Pipedrive query parameters, and passing
+    // them through would put unknown keys on the upstream request. Only strip
+    // what this server injected: a tool declaring its own `select`/`compact`
+    // (see inputSchemaWithProjection) must receive it untouched.
+    const rawArgs = (args || {}) as Record<string, unknown>;
+    const ownsProperty = (prop: string): boolean =>
+      isWriteOperation(name) || prop in (tool.inputSchema.properties || {});
+
+    const handlerArgs: Record<string, unknown> = {};
+    const projectionArgs: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(rawArgs)) {
+      if (PROJECTION_ARG_NAMES.includes(key) && !ownsProperty(key)) {
+        projectionArgs[key] = value;
+      } else {
+        handlerArgs[key] = value;
+      }
+    }
+
+    const result = await tool.handler(handlerArgs);
+    const projected = projectResult(result, projectionArgs);
+
+    // `compact` means compact: pretty-printing re-inflates a payload the caller
+    // explicitly asked to shrink.
+    const indent = projectionArgs.compact === true ? undefined : 2;
+    const text = JSON.stringify(projected, null, indent);
 
     const duration = Date.now() - startTime;
-    logger.info('Tool executed successfully', { tool: name, duration });
+    logger.info('Tool executed successfully', {
+      tool: name,
+      duration,
+      projected: hasProjection(projectionArgs),
+      bytes: text.length,
+    });
 
     return {
       content: [
         {
           type: 'text',
-          text: JSON.stringify(result, null, 2),
+          text,
         },
       ],
     };
