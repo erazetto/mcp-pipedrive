@@ -143,13 +143,78 @@ export function hasProjection(args: ProjectionArgs): boolean {
   return parseSelect(args.select) !== null || args.compact === true;
 }
 
-/** Run `select` then `compact`, in that order. */
-export function projectResult(result: unknown, args: ProjectionArgs): unknown {
-  let out = result;
+interface TextContentItem {
+  type: string;
+  text: string;
+  [key: string]: unknown;
+}
+
+/**
+ * Detect the MCP content envelope that some handlers return instead of a bare
+ * payload: `{ content: [{ type: 'text', text: '<json>' }] }`.
+ *
+ * Those tools build the envelope themselves and the server wraps the result a
+ * second time, so the real records sit inside a JSON string one level down.
+ * Projecting the envelope as if it were a record would match nothing and
+ * return `{}`, silently discarding the response.
+ */
+function asTextEnvelope(value: unknown): TextContentItem[] | null {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return null;
+  const content = (value as Record<string, unknown>).content;
+  if (!Array.isArray(content) || content.length === 0) return null;
+  const items = content.filter(
+    (item): item is TextContentItem =>
+      item !== null &&
+      typeof item === 'object' &&
+      typeof (item as TextContentItem).text === 'string'
+  );
+  return items.length === content.length ? items : null;
+}
+
+/** Apply the projection to the payload carried inside a text envelope. */
+function projectTextEnvelope(
+  envelope: Record<string, unknown>,
+  items: TextContentItem[],
+  args: ProjectionArgs,
+  indent: number | undefined
+): unknown {
+  const content = items.map((item) => {
+    let payload: unknown;
+    try {
+      payload = JSON.parse(item.text);
+    } catch {
+      // Not JSON (a plain message, an error string). Nothing to project.
+      return item;
+    }
+    return { ...item, text: JSON.stringify(projectPayload(payload, args), null, indent) };
+  });
+  return { ...envelope, content };
+}
+
+/** Run `select` then `compact` over a bare payload, in that order. */
+function projectPayload(payload: unknown, args: ProjectionArgs): unknown {
+  let out = payload;
   const paths = parseSelect(args.select);
   if (paths) out = applySelect(out, paths);
   if (args.compact === true) out = applyCompact(out);
   return out;
+}
+
+/**
+ * Apply the requested projection to a tool result.
+ *
+ * Returns the input untouched when nothing was requested, so tools that are
+ * called without `select` or `compact` behave exactly as before.
+ */
+export function projectResult(result: unknown, args: ProjectionArgs): unknown {
+  if (!hasProjection(args)) return result;
+
+  const items = asTextEnvelope(result);
+  if (items) {
+    const indent = args.compact === true ? undefined : 2;
+    return projectTextEnvelope(result as Record<string, unknown>, items, args, indent);
+  }
+  return projectPayload(result, args);
 }
 
 /**

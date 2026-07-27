@@ -210,6 +210,64 @@ describe('projectResult', () => {
   });
 });
 
+describe('MCP text-content envelopes', () => {
+  // Some handlers return `{ content: [{ type: 'text', text: '<json>' }] }`
+  // instead of a bare payload, and the server wraps that a second time. The
+  // records live inside the JSON string, so projecting the envelope directly
+  // would match nothing and silently return `{}`.
+  const envelope = (payload: unknown) => ({
+    content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }],
+  });
+
+  it('projects the payload carried inside the envelope', () => {
+    const result = envelope({ success: true, data: [{ id: 90, name: 'Ignacio', junk: 'x' }] });
+    const projected = projectResult(result, { select: 'id,name' }) as {
+      content: Array<{ text: string }>;
+    };
+    expect(JSON.parse(projected.content[0].text)).toEqual({
+      success: true,
+      data: [{ id: 90, name: 'Ignacio' }],
+    });
+  });
+
+  it('preserves the envelope structure and sibling item fields', () => {
+    const result = {
+      content: [{ type: 'text', text: JSON.stringify({ data: [{ id: 1, junk: 2 }] }) }],
+      isError: false,
+    };
+    const projected = projectResult(result, { select: 'id' }) as Record<string, unknown>;
+    expect(projected.isError).toBe(false);
+    expect((projected.content as Array<{ type: string }>)[0].type).toBe('text');
+  });
+
+  it('leaves an item alone when its text is not JSON', () => {
+    const result = { content: [{ type: 'text', text: 'plain error message' }] };
+    expect(projectResult(result, { select: 'id' })).toEqual(result);
+  });
+
+  it('applies compact inside the envelope', () => {
+    const result = envelope({ data: [{ id: 1, note: null, tags: [] }] });
+    const projected = projectResult(result, { compact: true }) as {
+      content: Array<{ text: string }>;
+    };
+    expect(JSON.parse(projected.content[0].text)).toEqual({ data: [{ id: 1 }] });
+  });
+
+  it('does not mistake a regular payload that happens to have a content field', () => {
+    // `content` here is a string, not an array of text items, so this is an
+    // ordinary record and must be projected directly.
+    const result = { data: { id: 1, content: 'a note body', junk: 2 } };
+    expect(projectResult(result, { select: 'id,content' })).toEqual({
+      data: { id: 1, content: 'a note body' },
+    });
+  });
+
+  it('returns the envelope untouched when no projection is requested', () => {
+    const result = envelope({ data: [{ id: 1, junk: null }] });
+    expect(projectResult(result, {})).toEqual(result);
+  });
+});
+
 describe('schema surface', () => {
   it('exposes exactly the argument names it owns', () => {
     expect(PROJECTION_ARG_NAMES).toEqual(['select', 'compact']);
