@@ -7,7 +7,7 @@ import {
   VisibilitySchema,
   MarketingStatusSchema,
   PaginationSchema,
-  SortDirectionSchema,
+  SortDirectionValueSchema,
   BooleanLikeSchema,
 } from './common.js';
 
@@ -84,7 +84,7 @@ export const ListPersonsSchema = PaginationSchema.extend({
     .optional()
     .describe('Filter by first character of name'),
   sort: z.string().optional().describe('Field to sort by (e.g., name, email, org_id)'),
-  sort_by: SortDirectionSchema.optional().describe('Sort direction'),
+  sort_by: SortDirectionValueSchema.optional().describe('Sort direction'),
 }).strict();
 
 export type ListPersonsInput = z.infer<typeof ListPersonsSchema>;

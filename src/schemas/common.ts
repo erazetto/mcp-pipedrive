@@ -86,14 +86,33 @@ export const DealStatusSchema = z
 export type DealStatus = z.infer<typeof DealStatusSchema>;
 
 /**
- * Sort direction schema
+ * Sort direction, with no default applied.
+ *
+ * List schemas must use this variant, not SortDirectionSchema below. Pipedrive
+ * rejects a bare `sort_by` that is not accompanied by a `sort` field: 500 on
+ * /deals, /persons, /organizations and /notes, 400 on /activities. The
+ * direction therefore has to stay absent from the query unless the caller
+ * actually asked to sort.
+ *
+ * This split exists because of a zod 3 to zod 4 behavior change. Under zod 3,
+ * `SortDirectionSchema.optional()` parsed undefined to undefined and the
+ * parameter never reached the API. Zod 4 resolves the inner default before the
+ * optional wrapper, so the same expression yields 'asc' and every unsorted list
+ * call ships a bare sort_by.
  */
-export const SortDirectionSchema = z
+export const SortDirectionValueSchema = z
   .enum(['asc', 'desc'], {
     error: 'Sort direction must be either asc or desc',
   })
-  .default('asc')
   .describe('Sort direction');
+
+/**
+ * Sort direction that falls back to ascending when parsed on its own.
+ *
+ * Safe wherever the value is consumed directly. Do not compose it with
+ * `.optional()`; use SortDirectionValueSchema for that.
+ */
+export const SortDirectionSchema = SortDirectionValueSchema.default('asc');
 
 export type SortDirection = z.infer<typeof SortDirectionSchema>;
 

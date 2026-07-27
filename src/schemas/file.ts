@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { IdSchema, OptionalIdSchema, PaginationSchema, SortDirectionSchema } from './common.js';
+import { IdSchema, OptionalIdSchema, PaginationSchema, SortDirectionValueSchema } from './common.js';
 
 /**
  * Schema for uploading a file
@@ -146,7 +146,7 @@ export const ListFilesSchema = PaginationSchema.extend({
     .default(false)
     .describe('Whether to include deleted files'),
   sort: z.string().optional().describe('Field to sort by (e.g., add_time, update_time, file_name)'),
-  sort_by: SortDirectionSchema.optional().describe('Sort direction'),
+  sort_by: SortDirectionValueSchema.optional().describe('Sort direction'),
 }).strict();
 
 export type ListFilesInput = z.infer<typeof ListFilesSchema>;

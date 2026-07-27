@@ -4,7 +4,7 @@ import {
   OptionalIdSchema,
   VisibilitySchema,
   PaginationSchema,
-  SortDirectionSchema,
+  SortDirectionValueSchema,
   BooleanLikeSchema,
 } from './common.js';
 
@@ -174,7 +174,7 @@ export const ListOrganizationsSchema = PaginationSchema.extend({
     .optional()
     .describe('Filter by first character of name'),
   sort: z.string().optional().describe('Field to sort by (e.g., name, address, owner_id)'),
-  sort_by: SortDirectionSchema.optional().describe('Sort direction'),
+  sort_by: SortDirectionValueSchema.optional().describe('Sort direction'),
 }).strict();
 
 export type ListOrganizationsInput = z.infer<typeof ListOrganizationsSchema>;

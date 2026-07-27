@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { IdSchema, OptionalIdSchema, PaginationSchema, SortDirectionSchema } from './common.js';
+import { IdSchema, OptionalIdSchema, PaginationSchema, SortDirectionValueSchema } from './common.js';
 
 /**
  * Schema for creating a note
@@ -89,7 +89,7 @@ export const ListNotesSchema = PaginationSchema.extend({
   lead_id: OptionalIdSchema.describe('Filter by lead ID'),
   user_id: OptionalIdSchema.describe('Filter by user (creator) ID'),
   sort: z.string().optional().describe('Field to sort by (e.g., add_time, update_time, content)'),
-  sort_by: SortDirectionSchema.optional().describe('Sort direction'),
+  sort_by: SortDirectionValueSchema.optional().describe('Sort direction'),
   pinned_to_deal_flag: z.boolean().optional().describe('Filter by notes pinned to deals'),
   pinned_to_person_flag: z.boolean().optional().describe('Filter by notes pinned to persons'),
   pinned_to_organization_flag: z

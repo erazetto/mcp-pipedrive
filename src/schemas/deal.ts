@@ -6,7 +6,7 @@ import {
   VisibilitySchema,
   DealStatusSchema,
   PaginationSchema,
-  SortDirectionSchema,
+  SortDirectionValueSchema,
   DateStringSchema,
   BooleanLikeSchema,
 } from './common.js';
@@ -125,7 +125,7 @@ export const ListDealsSchema = PaginationSchema.extend({
   pipeline_id: OptionalIdSchema.describe('Filter by pipeline ID'),
   filter_id: OptionalIdSchema.describe('ID of the filter to use'),
   sort: z.string().optional().describe('Field to sort by (e.g., title, value, stage_id)'),
-  sort_by: SortDirectionSchema.optional().describe('Sort direction'),
+  sort_by: SortDirectionValueSchema.optional().describe('Sort direction'),
   owned_by_you: BooleanLikeSchema.optional().describe('Filter deals owned by the authorized user'),
   add_time_from: DateStringSchema.optional().describe(
     'Filter deals created on or after this date (YYYY-MM-DD). Applied client-side.'

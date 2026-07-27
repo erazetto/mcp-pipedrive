@@ -5,7 +5,7 @@ import {
   DateStringSchema,
   DateTimeStringSchema,
   PaginationSchema,
-  SortDirectionSchema,
+  SortDirectionValueSchema,
   BooleanLikeSchema,
 } from './common.js';
 
@@ -207,7 +207,7 @@ export const ListActivitiesSchema = PaginationSchema.extend({
   end_date: DateStringSchema.optional().describe('End date for filtering (YYYY-MM-DD)'),
   filter_id: OptionalIdSchema.describe('ID of the filter to use'),
   sort: z.string().optional().describe('Field to sort by (e.g., due_date, add_time, subject)'),
-  sort_by: SortDirectionSchema.optional().describe('Sort direction'),
+  sort_by: SortDirectionValueSchema.optional().describe('Sort direction'),
 })
   .strict()
   .refine(
