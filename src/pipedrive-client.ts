@@ -14,6 +14,7 @@ export interface CacheOptions {
 export class PipedriveClient {
   private apiToken: string;
   private baseUrl = 'https://api.pipedrive.com/v1';
+  private baseUrlV2 = 'https://api.pipedrive.com/api/v2';
   private rateLimiter: RateLimiter;
   private cache: TTLCache<unknown>;
 
@@ -76,12 +77,51 @@ export class PipedriveClient {
     return result;
   }
 
+  async postV2<T>(
+    endpoint: string,
+    body?: unknown,
+    params?: Record<string, string | number | boolean>
+  ): Promise<T> {
+    const result = await this.request<T>('POST', endpoint, body, params, this.baseUrlV2);
+
+    // Invalidate related cache entries
+    this.invalidateCachePattern(endpoint);
+
+    return result;
+  }
+
   async put<T>(
     endpoint: string,
     body?: unknown,
     params?: Record<string, string | number | boolean>
   ): Promise<T> {
     const result = await this.request<T>('PUT', endpoint, body, params);
+
+    // Invalidate related cache entries
+    this.invalidateCachePattern(endpoint);
+
+    return result;
+  }
+
+  async putV2<T>(
+    endpoint: string,
+    body?: unknown,
+    params?: Record<string, string | number | boolean>
+  ): Promise<T> {
+    const result = await this.request<T>('PUT', endpoint, body, params, this.baseUrlV2);
+
+    // Invalidate related cache entries
+    this.invalidateCachePattern(endpoint);
+
+    return result;
+  }
+
+  async patchV2<T>(
+    endpoint: string,
+    body?: unknown,
+    params?: Record<string, string | number | boolean>
+  ): Promise<T> {
+    const result = await this.request<T>('PATCH', endpoint, body, params, this.baseUrlV2);
 
     // Invalidate related cache entries
     this.invalidateCachePattern(endpoint);
@@ -193,9 +233,10 @@ export class PipedriveClient {
     method: string,
     endpoint: string,
     body?: unknown,
-    params?: Record<string, string | number | boolean>
+    params?: Record<string, string | number | boolean>,
+    baseUrl?: string
   ): Promise<T> {
-    const url = new URL(`${this.baseUrl}${endpoint}`);
+    const url = new URL(`${baseUrl || this.baseUrl}${endpoint}`);
 
     // Add query parameters
     if (params) {
@@ -309,5 +350,25 @@ export class PipedriveClient {
   clearCache(): void {
     this.cache.clear();
     logger.info('Cache cleared manually');
+  }
+
+  /**
+   * Update the API token at runtime (for multi-account support)
+   * Clears cache to avoid data leakage between accounts
+   */
+  setApiToken(token: string): void {
+    this.apiToken = token;
+    this.cache.clear();
+    logger.info('API token updated, cache cleared for account switch');
+  }
+
+  /**
+   * Get current API token (masked for security)
+   */
+  getApiTokenMasked(): string {
+    if (!this.apiToken || this.apiToken.length < 8) {
+      return '********';
+    }
+    return this.apiToken.substring(0, 4) + '...' + this.apiToken.substring(this.apiToken.length - 4);
   }
 }

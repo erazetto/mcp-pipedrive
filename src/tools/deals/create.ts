@@ -56,12 +56,17 @@ Common use cases:
               "Visibility: 1=Owner, 3=Owner's group, 5=Owner's group and sub-groups, 7=Entire company",
           },
           add_time: { type: 'string', description: 'Creation time in ISO 8601 format' },
+          custom_fields: { type: 'object', description: 'Custom fields as key-value pairs (field key: value)' },
         },
         required: ['title'],
       },
       handler: async (args: unknown) => {
-        const validated = CreateDealSchema.parse(args);
-        return client.post('/deals', validated);
+        const { custom_fields, ...validated } = CreateDealSchema.parse(args);
+        const body: Record<string, any> = { ...validated };
+        if (custom_fields) {
+          Object.assign(body, custom_fields);
+        }
+        return client.post('/deals', body);
       },
     },
   };

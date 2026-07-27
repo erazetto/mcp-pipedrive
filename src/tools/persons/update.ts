@@ -21,7 +21,9 @@ Optional fields (only provide fields you want to change):
 - email: Array of email addresses with format: [{"value": "john@company.com", "primary": true, "label": "work"}]
 - phone: Array of phone numbers with format: [{"value": "+1234567890", "primary": true, "label": "mobile"}]
 - visible_to: Visibility level (1=owner only, 3=entire company, 5=owner's followers, 7=visibility group)
+- job_title: Job title of the person (e.g., "CEO", "Sales Manager")
 - marketing_status: Marketing consent status (no_consent, unsubscribed, subscribed, archived)
+- custom_fields: Custom fields as key-value pairs (use field hash key from fields_list_person_fields)
 
 Note: When updating email/phone arrays, provide the complete array (it replaces the existing one).`,
     inputSchema: {
@@ -100,11 +102,19 @@ Note: When updating email/phone arrays, provide the complete array (it replaces 
           description: 'Marketing consent status',
           enum: ['no_consent', 'unsubscribed', 'subscribed', 'archived'],
         },
+        job_title: {
+          type: 'string',
+          description: 'Job title of the person (e.g., "CEO", "Sales Manager")',
+        },
+        custom_fields: {
+          type: 'object',
+          description: 'Custom fields as key-value pairs (field key: value)',
+        },
       },
       required: ['id'],
     } as const,
     handler: async (params: unknown) => {
-      const validated = UpdatePersonSchema.parse(params);
+      const { custom_fields, ...validated } = UpdatePersonSchema.parse(params);
 
       const body: Record<string, unknown> = {};
 
@@ -116,11 +126,18 @@ Note: When updating email/phone arrays, provide the complete array (it replaces 
       if (validated.visible_to !== undefined) body.visible_to = validated.visible_to;
       if (validated.marketing_status !== undefined)
         body.marketing_status = validated.marketing_status;
+      if (validated.job_title !== undefined) body.job_title = validated.job_title;
+      if (custom_fields) Object.assign(body, custom_fields);
 
-      const response = await client.put<PipedriveResponse<Person>>(
-        `/persons/${validated.id}`,
-        body
-      );
+      const response = validated.job_title !== undefined
+        ? await client.patchV2<PipedriveResponse<Person>>(
+            `/persons/${validated.id}`,
+            body
+          )
+        : await client.put<PipedriveResponse<Person>>(
+            `/persons/${validated.id}`,
+            body
+          );
 
       return {
         content: [

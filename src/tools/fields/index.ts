@@ -7,6 +7,10 @@ import { getListProductFieldsTool } from './product-fields.js';
 import { getGetFieldTool } from './get-field.js';
 import { getListAllFieldsTool } from './all-fields.js';
 import { getSearchFieldsTool } from './search-fields.js';
+import { getCreateDealFieldTool } from './create-deal-field.js';
+import { getCreatePersonFieldTool } from './create-person-field.js';
+import { getCreateOrganizationFieldTool } from './create-org-field.js';
+import { getUpdateDealFieldTool } from './update-deal-field.js';
 
 /**
  * Get all field-related tools for the MCP server
@@ -34,5 +38,9 @@ export function getFieldTools(client: PipedriveClient) {
     ...getGetFieldTool(client),
     ...getListAllFieldsTool(client),
     ...getSearchFieldsTool(client),
+    ...getCreateDealFieldTool(client),
+    ...getCreatePersonFieldTool(client),
+    ...getCreateOrganizationFieldTool(client),
+    ...getUpdateDealFieldTool(client),
   };
 }

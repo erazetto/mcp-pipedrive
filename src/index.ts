@@ -7,6 +7,13 @@ import { PipedriveClient } from './pipedrive-client.js';
 import { logger } from './utils/logger.js';
 import { handleToolError } from './utils/error-handler.js';
 import { metricsCollector } from './utils/metrics.js';
+// Import account management
+import {
+  getAccountTools,
+  loadAccountsConfig,
+  type AccountManagerState,
+  type AccountsConfig,
+} from './tools/accounts/index.js';
 
 // Import all tool functions
 import { getDealTools } from './tools/deals/index.js';
@@ -54,25 +61,37 @@ interface Tool {
   handler: (args: unknown) => Promise<unknown>;
 }
 
-// Validate environment
-const API_TOKEN = process.env.PIPEDRIVE_API_TOKEN;
-if (!API_TOKEN) {
-  console.error('Error: PIPEDRIVE_API_TOKEN environment variable is required');
+// Load accounts configuration (multi-account support)
+const accountsConfig: AccountsConfig | null = loadAccountsConfig();
+
+// Initialize account manager state
+const accountManagerState: AccountManagerState = {
+  config: accountsConfig!,
+  activeAccountId: accountsConfig?.default || '',
+  configPath: '',
+};
+
+// Determine API token: prefer accounts file, fallback to env var
+let API_TOKEN: string;
+
+if (accountsConfig && accountsConfig.default && accountsConfig.accounts[accountsConfig.default]) {
+  // Use token from accounts file
+  API_TOKEN = accountsConfig.accounts[accountsConfig.default].token;
+  logger.info('Using API token from accounts config', {
+    activeAccount: accountsConfig.default,
+    accountName: accountsConfig.accounts[accountsConfig.default].name,
+  });
+} else if (process.env.PIPEDRIVE_API_TOKEN) {
+  // Fallback to environment variable
+  API_TOKEN = process.env.PIPEDRIVE_API_TOKEN;
+  logger.info('Using API token from environment variable');
+} else {
+  console.error('Error: No Pipedrive API token found');
+  console.error('');
+  console.error('Option 1: Create ~/.pipedrive-accounts.json with your accounts');
+  console.error('Option 2: Set PIPEDRIVE_API_TOKEN environment variable');
   console.error('');
   console.error('Get your API token from: https://app.pipedrive.com/settings/api');
-  console.error('');
-  console.error('Set it in your Claude Desktop config:');
-  console.error('{');
-  console.error('  "mcpServers": {');
-  console.error('    "pipedrive": {');
-  console.error('      "command": "npx",');
-  console.error('      "args": ["-y", "@iamsamuelfraga/mcp-pipedrive"],');
-  console.error('      "env": {');
-  console.error('        "PIPEDRIVE_API_TOKEN": "your_token_here"');
-  console.error('      }');
-  console.error('    }');
-  console.error('  }');
-  console.error('}');
   process.exit(1);
 }
 
@@ -86,6 +105,7 @@ const READ_ONLY = process.env.PIPEDRIVE_READ_ONLY === 'true';
 const enabledToolsets = process.env.PIPEDRIVE_TOOLSETS
   ? process.env.PIPEDRIVE_TOOLSETS.split(',').map((t) => t.trim())
   : [
+      'accounts',  // Multi-account management (always first for visibility)
       'deals',
       'persons',
       'organizations',
@@ -131,6 +151,7 @@ function arrayToToolsObject(tools: Tool[]): Record<string, Tool> {
 
 // Aggregate all tools
 const allTools: Record<string, Tool> = {
+  ...getAccountTools(client, accountManagerState),  // Multi-account management
   ...getDealTools(client),
   ...arrayToToolsObject(getPersonTools(client)),
   ...arrayToToolsObject(getOrganizationTools(client)),

@@ -28,6 +28,12 @@ export const CreatePersonSchema = z
     visible_to: VisibilitySchema.optional().describe('Visibility of the person'),
     marketing_status: MarketingStatusSchema.optional().describe('Marketing consent status'),
     add_time: z.string().optional().describe('Creation time in ISO 8601 format'),
+    job_title: z
+      .string()
+      .max(255, 'Job title cannot exceed 255 characters')
+      .optional()
+      .describe('Job title of the person'),
+    custom_fields: z.record(z.unknown()).optional().describe('Custom fields as key-value pairs (field key: value)'),
   })
   .strict();
 
@@ -51,6 +57,12 @@ export const UpdatePersonSchema = z
     phone: PhoneSchema.optional().describe('Phone numbers associated with the person'),
     visible_to: VisibilitySchema.optional().describe('Visibility of the person'),
     marketing_status: MarketingStatusSchema.optional().describe('Marketing consent status'),
+    job_title: z
+      .string()
+      .max(255, 'Job title cannot exceed 255 characters')
+      .optional()
+      .describe('Job title of the person'),
+    custom_fields: z.record(z.unknown()).optional().describe('Custom fields as key-value pairs (field key: value)'),
   })
   .strict();
 

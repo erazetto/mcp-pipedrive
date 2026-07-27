@@ -53,6 +53,7 @@ export const CreateDealSchema = z
       .describe('Reason why the deal was lost'),
     visible_to: VisibilitySchema.optional().describe('Visibility of the deal'),
     add_time: z.string().optional().describe('Creation time in ISO 8601 format'),
+    custom_fields: z.record(z.any()).optional().describe('Custom fields as key-value pairs (field key: value)'),
   })
   .strict();
 
@@ -98,6 +99,7 @@ export const UpdateDealSchema = z
       .optional()
       .describe('Reason why the deal was lost'),
     visible_to: VisibilitySchema.optional().describe('Visibility of the deal'),
+    custom_fields: z.record(z.any()).optional().describe('Custom fields as key-value pairs (field key: value)'),
   })
   .strict();
 

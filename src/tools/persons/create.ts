@@ -21,7 +21,9 @@ Optional fields:
 - phone: Array of phone numbers with format: [{"value": "+1234567890", "primary": true, "label": "mobile"}]
 - visible_to: Visibility level (1=owner only, 3=entire company, 5=owner's followers, 7=visibility group)
 - marketing_status: Marketing consent status (no_consent, unsubscribed, subscribed, archived)
+- job_title: Job title of the person (e.g., "CEO", "Sales Manager")
 - add_time: Optional creation time in YYYY-MM-DD HH:MM:SS format
+- custom_fields: Custom fields as key-value pairs (use field hash key from fields_list_person_fields)
 
 Example email/phone arrays:
 {
@@ -105,15 +107,23 @@ Example email/phone arrays:
           description: 'Marketing consent status',
           enum: ['no_consent', 'unsubscribed', 'subscribed', 'archived'],
         },
+        job_title: {
+          type: 'string',
+          description: 'Job title of the person (e.g., "CEO", "Sales Manager")',
+        },
         add_time: {
           type: 'string',
           description: 'Creation time in YYYY-MM-DD HH:MM:SS format',
+        },
+        custom_fields: {
+          type: 'object',
+          description: 'Custom fields as key-value pairs (field key: value)',
         },
       },
       required: ['name'],
     } as const,
     handler: async (params: unknown) => {
-      const validated = CreatePersonSchema.parse(params);
+      const { custom_fields, ...validated } = CreatePersonSchema.parse(params);
 
       const body: Record<string, unknown> = {
         name: validated.name,
@@ -125,9 +135,13 @@ Example email/phone arrays:
       if (validated.phone) body.phone = validated.phone;
       if (validated.visible_to) body.visible_to = validated.visible_to;
       if (validated.marketing_status) body.marketing_status = validated.marketing_status;
+      if (validated.job_title) body.job_title = validated.job_title;
       if (validated.add_time) body.add_time = validated.add_time;
+      if (custom_fields) Object.assign(body, custom_fields);
 
-      const response = await client.post<PipedriveResponse<Person>>('/persons', body);
+      const response = validated.job_title
+        ? await client.postV2<PipedriveResponse<Person>>('/persons', body)
+        : await client.post<PipedriveResponse<Person>>('/persons', body);
 
       return {
         content: [

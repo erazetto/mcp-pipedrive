@@ -48,12 +48,17 @@ Common use cases:
             enum: ['1', '3', '5', '7'],
             description: 'Visibility setting',
           },
+          custom_fields: { type: 'object', description: 'Custom fields as key-value pairs (field key: value)' },
         },
         required: ['id'],
       },
       handler: async (args: unknown) => {
-        const { id, ...updates } = UpdateDealSchema.parse(args);
-        return client.put(`/deals/${id}`, updates);
+        const { id, custom_fields, ...updates } = UpdateDealSchema.parse(args);
+        const body: Record<string, any> = { ...updates };
+        if (custom_fields) {
+          Object.assign(body, custom_fields);
+        }
+        return client.put(`/deals/${id}`, body);
       },
     },
 
