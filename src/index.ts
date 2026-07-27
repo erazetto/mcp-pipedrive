@@ -15,6 +15,14 @@ import {
   projectResult,
 } from './utils/projection.js';
 
+// Multi-account management
+import {
+  getAccountTools,
+  loadAccountsConfig,
+  type AccountManagerState,
+  type AccountsConfig,
+} from './tools/accounts/index.js';
+
 // Import all tool functions
 import { getDealTools } from './tools/deals/index.js';
 import { getPersonTools } from './tools/persons/index.js';
@@ -62,25 +70,35 @@ interface Tool {
   handler: (args: unknown) => Promise<unknown>;
 }
 
-// Validate environment
-const API_TOKEN = process.env.PIPEDRIVE_API_TOKEN;
-if (!API_TOKEN) {
-  console.error('Error: PIPEDRIVE_API_TOKEN environment variable is required');
+// Multi-account configuration. The accounts file, when present, is the source
+// of truth; PIPEDRIVE_API_TOKEN remains the fallback so a single-account setup
+// keeps working with no config file at all.
+const accountsConfig: AccountsConfig | null = loadAccountsConfig();
+
+const accountManagerState: AccountManagerState = {
+  config: accountsConfig!,
+  activeAccountId: accountsConfig?.default || '',
+  configPath: '',
+};
+
+let API_TOKEN: string;
+
+if (accountsConfig && accountsConfig.default && accountsConfig.accounts[accountsConfig.default]) {
+  API_TOKEN = accountsConfig.accounts[accountsConfig.default].token;
+  logger.info('Using API token from accounts config', {
+    activeAccount: accountsConfig.default,
+    accountName: accountsConfig.accounts[accountsConfig.default].name,
+  });
+} else if (process.env.PIPEDRIVE_API_TOKEN) {
+  API_TOKEN = process.env.PIPEDRIVE_API_TOKEN;
+  logger.info('Using API token from environment variable');
+} else {
+  console.error('Error: No Pipedrive API token found');
+  console.error('');
+  console.error('Option 1: Create ~/.pipedrive-accounts.json with your accounts');
+  console.error('Option 2: Set PIPEDRIVE_API_TOKEN environment variable');
   console.error('');
   console.error('Get your API token from: https://app.pipedrive.com/settings/api');
-  console.error('');
-  console.error('Set it in your Claude Desktop config:');
-  console.error('{');
-  console.error('  "mcpServers": {');
-  console.error('    "pipedrive": {');
-  console.error('      "command": "npx",');
-  console.error('      "args": ["-y", "@iamsamuelfraga/mcp-pipedrive"],');
-  console.error('      "env": {');
-  console.error('        "PIPEDRIVE_API_TOKEN": "your_token_here"');
-  console.error('      }');
-  console.error('    }');
-  console.error('  }');
-  console.error('}');
   process.exit(1);
 }
 
@@ -110,6 +128,7 @@ function arrayToToolsObject(tools: Tool[]): Record<string, Tool> {
 
 // Aggregate all tools
 const allTools: Record<string, Tool> = {
+  ...getAccountTools(client, accountManagerState),
   ...getDealTools(client),
   ...arrayToToolsObject(getPersonTools(client)),
   ...arrayToToolsObject(getOrganizationTools(client)),

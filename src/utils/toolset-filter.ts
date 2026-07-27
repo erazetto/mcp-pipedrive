@@ -3,6 +3,7 @@
  * PIPEDRIVE_TOOLSETS is not set and as the canonical list of valid toolset prefixes.
  */
 export const DEFAULT_TOOLSETS = [
+  'accounts',
   'deals',
   'persons',
   'organizations',

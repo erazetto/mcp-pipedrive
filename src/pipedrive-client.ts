@@ -339,4 +339,26 @@ export class PipedriveClient {
     this.cache.clear();
     logger.info('Cache cleared manually');
   }
+
+  /**
+   * Swap the API token at runtime, for multi-account support.
+   *
+   * The cache is keyed by request shape, not by account, so entries populated
+   * under the previous token would otherwise be served to the new one and leak
+   * one company's records into another's session. Clearing on every switch is
+   * the cheap way to keep accounts isolated.
+   */
+  setApiToken(token: string): void {
+    this.apiToken = token;
+    this.cache.clear();
+    logger.info('API token updated, cache cleared for account switch');
+  }
+
+  /** Current token, masked, so account tools can show which one is active. */
+  getApiTokenMasked(): string {
+    if (!this.apiToken || this.apiToken.length < 8) {
+      return '********';
+    }
+    return this.apiToken.substring(0, 4) + '...' + this.apiToken.substring(this.apiToken.length - 4);
+  }
 }
